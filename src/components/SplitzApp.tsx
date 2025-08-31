@@ -1,10 +1,11 @@
 'use client'
 import { useState, useEffect } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { TestTube, Download, User as UserIcon, LogOut } from 'lucide-react'
 import UserForm from './UserForm'
 import GroupManager from './GroupManager'
 import ExpenseManager from './ExpenseManager'
-import BalanceDisplay from './BalanceDisplay'
+import PersonalBalance from './PersonalBalance'
 import TestMode from './TestMode'
 import { Group, User } from '@/types'
 import { userStorage, exportData } from '@/utils/localStorage'
@@ -20,6 +21,7 @@ export default function SplitzApp() {
   const [currentView, setCurrentView] = useState<ViewType>('profile')
   const [selectedGroup, setSelectedGroup] = useState<Group | null>(null)
   const [showTestMode, setShowTestMode] = useState(false)
+  const queryClient = useQueryClient()
 
   const { data: currentUser, isLoading } = useQuery({
     queryKey: ['currentUser'],
@@ -38,23 +40,44 @@ export default function SplitzApp() {
     setCurrentView('expenses')
   }
 
+  const handleLogout = () => {
+    if (confirm('Are you sure you want to logout? This will not delete your data.')) {
+      // Clear React Query cache
+      queryClient.clear()
+      
+      // Remove current user from localStorage
+      localStorage.removeItem('splitz-user-profile')
+      
+      // Reset state
+      setSelectedGroup(null)
+      setCurrentView('profile')
+      
+      // Invalidate queries to refresh
+      queryClient.invalidateQueries()
+      
+      // Show notification
+      const notification = document.createElement('div')
+      notification.className = 'fixed top-4 right-4 bg-blue-600 text-white text-xs px-4 py-2 rounded-lg shadow-lg z-50'
+      notification.textContent = 'Logged out successfully'
+      document.body.appendChild(notification)
+      
+      setTimeout(() => {
+        document.body.removeChild(notification)
+      }, 3000)
+    }
+  }
+
   const navigation = [
     { 
       key: 'groups' as ViewType, 
       label: 'Groups', 
-      icon: '👥',
+      icon: <UserIcon className="w-3 h-3" />,
       disabled: !currentUser 
     },
     { 
       key: 'expenses' as ViewType, 
       label: 'Expenses', 
-      icon: '💸',
-      disabled: !selectedGroup 
-    },
-    { 
-      key: 'balances' as ViewType, 
-      label: 'Balances', 
-      icon: '⚖️',
+      icon: <Download className="w-3 h-3 rotate-45" />,
       disabled: !selectedGroup 
     },
   ]
@@ -93,19 +116,26 @@ export default function SplitzApp() {
             <div className="flex items-center space-x-2">
               <button
                 onClick={() => setShowTestMode(true)}
-                className="px-2 py-1 bg-orange-600 hover:bg-orange-700 text-xs text-white rounded transition-all duration-200"
+                className="p-1.5 bg-orange-600 hover:bg-orange-700 text-white rounded transition-all duration-200"
                 title="Test Mode - Create mock users"
               >
-                🧪
+                <TestTube className="w-3 h-3" />
               </button>
               {currentUser && (
                 <>
                   <button
                     onClick={exportData}
-                    className="px-2 py-1 bg-zinc-700 hover:bg-zinc-600 text-xs text-zinc-300 rounded transition-all duration-200"
+                    className="p-1.5 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 rounded transition-all duration-200"
                     title="Export data"
                   >
-                    📤
+                    <Download className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={handleLogout}
+                    className="p-1.5 bg-zinc-700 hover:bg-red-600 text-zinc-300 hover:text-white rounded transition-all duration-200"
+                    title="Logout"
+                  >
+                    <LogOut className="w-3 h-3" />
                   </button>
                   <button
                     onClick={() => setCurrentView('profile')}
@@ -162,10 +192,6 @@ export default function SplitzApp() {
           
           {currentView === 'expenses' && selectedGroup && (
             <ExpenseManager group={selectedGroup} />
-          )}
-          
-          {currentView === 'balances' && selectedGroup && (
-            <BalanceDisplay group={selectedGroup} />
           )}
         </div>
       </main>

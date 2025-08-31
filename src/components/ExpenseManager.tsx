@@ -4,7 +4,8 @@ import { useForm } from 'react-hook-form'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Group, Expense, ExpenseCategory, EXPENSE_CATEGORIES, CURRENCIES } from '@/types'
 import { expenseStorage, userStorage, generateId, formatCurrency } from '@/utils/localStorage'
-import { validateSplitData } from '@/utils/calculations'
+import ExpenseEditor from './ExpenseEditor'
+import PersonalBalance from './PersonalBalance'
 
 interface ExpenseFormData {
   description: string
@@ -50,6 +51,7 @@ const createExpense = async (data: ExpenseFormData, group: Group): Promise<Expen
 
 export default function ExpenseManager({ group }: ExpenseManagerProps) {
   const [showAddForm, setShowAddForm] = useState(false)
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const queryClient = useQueryClient()
   const allUsers = userStorage.getAllUsers()
   const groupMembers = allUsers.filter(user => group.members.includes(user.id))
@@ -96,6 +98,27 @@ export default function ExpenseManager({ group }: ExpenseManagerProps) {
     },
   })
 
+  const deleteExpenseMutation = useMutation({
+    mutationFn: async (expenseId: string) => {
+      await new Promise(resolve => setTimeout(resolve, 200))
+      expenseStorage.deleteExpense(expenseId)
+      return expenseId
+    },
+    onSuccess: (expenseId, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['expenses', group.id] })
+      queryClient.invalidateQueries({ queryKey: ['groupBalances', group.id] })
+      
+      const notification = document.createElement('div')
+      notification.className = 'fixed top-4 right-4 bg-red-600 text-white text-xs px-4 py-2 rounded-lg shadow-lg z-50'
+      notification.textContent = 'Expense deleted!'
+      document.body.appendChild(notification)
+      
+      setTimeout(() => {
+        document.body.removeChild(notification)
+      }, 3000)
+    },
+  })
+
   const onSubmit = (data: ExpenseFormData) => {
     createExpenseMutation.mutate(data)
   }
@@ -117,16 +140,18 @@ export default function ExpenseManager({ group }: ExpenseManagerProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-zinc-50">Expenses</h2>
-        <button
-          onClick={() => setShowAddForm(!showAddForm)}
-          className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-xs font-medium text-white rounded-lg transition-all duration-200"
-        >
-          {showAddForm ? 'Cancel' : '+ Add Expense'}
-        </button>
-      </div>
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {/* Main Content - Expenses */}
+      <div className="lg:col-span-2 space-y-6">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-zinc-50">Expenses</h2>
+          <button
+            onClick={() => setShowAddForm(!showAddForm)}
+            className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-xs font-medium text-white rounded-lg transition-all duration-200"
+          >
+            {showAddForm ? 'Cancel' : '+ Add Expense'}
+          </button>
+        </div>
 
       {showAddForm && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6">
@@ -295,10 +320,10 @@ export default function ExpenseManager({ group }: ExpenseManagerProps) {
                 const category = EXPENSE_CATEGORIES.find(c => c.value === expense.category)
                 
                 return (
-                  <div key={expense.id} className="flex items-center justify-between p-3 bg-zinc-800 rounded-lg">
-                    <div className="flex items-center space-x-3">
+                  <div key={expense.id} className="flex items-center justify-between p-3 bg-zinc-800 rounded-lg group">
+                    <div className="flex items-center space-x-3 flex-1">
                       <div className="text-sm">{category?.icon}</div>
-                      <div>
+                      <div className="flex-1">
                         <p className="text-xs font-medium text-zinc-50">{expense.description}</p>
                         <p className="text-xs text-zinc-400">
                           Paid by {paidByUser?.name} • {expense.participants.length} people
@@ -309,19 +334,63 @@ export default function ExpenseManager({ group }: ExpenseManagerProps) {
                       </div>
                     </div>
                     
-                    <div className="text-right">
-                      <p className="text-xs font-medium text-zinc-50">
-                        {formatCurrency(expense.amount, expense.currency)}
-                      </p>
-                      <p className="text-xs text-zinc-400 capitalize">
-                        {expense.splitType} split
-                      </p>
+                    <div className="flex items-center space-x-3">
+                      <div className="text-right">
+                        <p className="text-xs font-medium text-zinc-50">
+                          {formatCurrency(expense.amount, expense.currency)}
+                        </p>
+                        <p className="text-xs text-zinc-400 capitalize">
+                          {expense.splitType} split
+                        </p>
+                      </div>
+                      
+                      {/* Action buttons - shown on hover */}
+                      <div className="flex space-x-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <button
+                          onClick={() => setEditingExpense(expense)}
+                          className="p-1 bg-zinc-700 hover:bg-zinc-600 text-zinc-300 hover:text-zinc-200 rounded transition-all duration-200"
+                          title="Edit expense"
+                        >
+                          ✏️
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (confirm(`Delete expense "${expense.description}"?`)) {
+                              deleteExpenseMutation.mutate(expense.id)
+                            }
+                          }}
+                          disabled={deleteExpenseMutation.isPending}
+                          className="p-1 bg-zinc-700 hover:bg-red-600 text-zinc-300 hover:text-white rounded transition-all duration-200 disabled:opacity-50"
+                          title="Delete expense"
+                        >
+                          🗑️
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )
               })}
           </div>
         </div>
+      )}
+      </div>
+
+      {/* Sidebar - Personal Balance */}
+      <div className="lg:col-span-1">
+        <PersonalBalance group={group} />
+      </div>
+
+      {/* Expense Editor Modal */}
+      {editingExpense && (
+        <ExpenseEditor
+          expense={editingExpense}
+          group={group}
+          onClose={() => setEditingExpense(null)}
+          onSaved={() => {
+            queryClient.invalidateQueries({ queryKey: ['expenses', group.id] })
+            queryClient.invalidateQueries({ queryKey: ['groupBalances', group.id] })
+          }}
+        />
       )}
     </div>
   )
