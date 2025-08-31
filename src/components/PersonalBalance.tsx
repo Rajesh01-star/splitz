@@ -44,7 +44,7 @@ export default function PersonalBalance({ group }: PersonalBalanceProps) {
   const balances = calculateGroupBalances(expenses, users)
   const simplifiedDebts = simplifyDebts(balances)
   
-  const totalExpenses = expenses.reduce((sum, expense) => sum + expense.amount, 0)
+  const totalExpenses = expenses.reduce((sum, expense) => sum + Math.abs(expense.amount), 0)
   const currency = group.currency
 
   // Find current user's balance
@@ -55,6 +55,7 @@ export default function PersonalBalance({ group }: PersonalBalanceProps) {
   const totalOwes = userOwes.reduce((sum, debt) => sum + debt.amount, 0)
   const totalOwed = userIsOwed.reduce((sum, debt) => sum + debt.amount, 0)
   const netBalance = totalOwed - totalOwes
+  console.log(balances);
 
   return (
     <div className="space-y-6">
@@ -71,14 +72,14 @@ export default function PersonalBalance({ group }: PersonalBalanceProps) {
               <p className="text-2xl font-bold text-green-400 mb-1">
                 {formatCurrency(0, currency)}
               </p>
-              <p className="text-xs text-zinc-500">You're all settled up! ✨</p>
+              <p className="text-xs text-zinc-500">You&apos;re all settled up! ✨</p>
             </div>
           ) : netBalance > 0 ? (
             <div>
               <p className="text-2xl font-bold text-green-400 mb-1">
                 +{formatCurrency(netBalance, currency)}
               </p>
-              <p className="text-xs text-zinc-400">You're owed overall</p>
+              <p className="text-xs text-zinc-400">You&apos;re owed overall</p>
             </div>
           ) : (
             <div>
@@ -106,7 +107,7 @@ export default function PersonalBalance({ group }: PersonalBalanceProps) {
 
       {/* You Owe Section */}
       {userOwes.length > 0 && (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6">
+        <div className="w-fit bg-zinc-900 border border-zinc-800 rounded-xl p-6">
           <div className="flex items-center space-x-2 mb-4">
             <ArrowUpRight className="w-4 h-4 text-red-400" />
             <h3 className="text-sm font-semibold text-zinc-50">You Owe</h3>
@@ -148,7 +149,7 @@ export default function PersonalBalance({ group }: PersonalBalanceProps) {
 
       {/* You Are Owed Section */}
       {userIsOwed.length > 0 && (
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6">
+        <div className="w-fit bg-zinc-900 border border-zinc-800 rounded-xl p-6">
           <div className="flex items-center space-x-2 mb-4">
             <ArrowDownLeft className="w-4 h-4 text-green-400" />
             <h3 className="text-sm font-semibold text-zinc-50">You Are Owed</h3>
@@ -192,7 +193,7 @@ export default function PersonalBalance({ group }: PersonalBalanceProps) {
       {userOwes.length === 0 && userIsOwed.length === 0 && expenses.length > 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-8 text-center">
           <div className="text-2xl mb-3">🎉</div>
-          <h3 className="text-xs font-medium text-zinc-300 mb-2">You're all settled up!</h3>
+          <h3 className="text-xs font-medium text-zinc-300 mb-2">You&apos;re all settled up!</h3>
           <p className="text-xs text-zinc-500">
             No outstanding debts in this group
           </p>

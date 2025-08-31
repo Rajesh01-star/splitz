@@ -64,7 +64,7 @@ export const calculateGroupBalances = (expenses: Expense[], users: User[]): Bala
     const shares = calculateExpenseShares(expense)
     
     // Add to payer's balance (they paid for others)
-    balances[expense.paidBy] += expense.amount
+    balances[expense.paidBy] += Math.abs(expense.amount)
     
     // Subtract each participant's share from their balance
     shares.forEach(share => {
