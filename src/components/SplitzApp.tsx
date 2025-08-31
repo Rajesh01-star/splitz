@@ -1,11 +1,11 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { TestTube, Download, User as UserIcon, LogOut } from 'lucide-react'
+import { TestTube, Download, User as UserIcon, LogOut, Scale } from 'lucide-react'
 import UserForm from './UserForm'
 import GroupManager from './GroupManager'
 import ExpenseManager from './ExpenseManager'
-import PersonalBalance from './PersonalBalance'
+import BalanceDisplay from './BalanceDisplay'
 import TestMode from './TestMode'
 import { Group, User } from '@/types'
 import { userStorage, exportData } from '@/utils/localStorage'
@@ -78,6 +78,12 @@ export default function SplitzApp() {
       key: 'expenses' as ViewType, 
       label: 'Expenses', 
       icon: <Download className="w-3 h-3 rotate-45" />,
+      disabled: !selectedGroup 
+    },
+    { 
+      key: 'balances' as ViewType, 
+      label: 'Balances', 
+      icon: <Scale className="w-3 h-3" />,
       disabled: !selectedGroup 
     },
   ]
@@ -192,6 +198,10 @@ export default function SplitzApp() {
           
           {currentView === 'expenses' && selectedGroup && (
             <ExpenseManager group={selectedGroup} />
+          )}
+          
+          {currentView === 'balances' && selectedGroup && (
+            <BalanceDisplay group={selectedGroup} />
           )}
         </div>
       </main>

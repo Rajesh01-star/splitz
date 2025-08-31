@@ -1,8 +1,11 @@
 'use client'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { CreditCard } from 'lucide-react'
 import { Group, User, Expense } from '@/types'
 import { expenseStorage, userStorage, formatCurrency } from '@/utils/localStorage'
-import { calculateGroupBalances, simplifyDebts } from '@/utils/calculations'
+import { calculateGroupBalancesWithSettlements, simplifyDebts } from '@/utils/calculations'
+import SettlementManager from '@/components/SettlementManager'
 
 interface BalanceDisplayProps {
   group: Group
@@ -19,6 +22,9 @@ const fetchGroupData = async (groupId: string, group: Group) => {
 }
 
 export default function BalanceDisplay({ group }: BalanceDisplayProps) {
+  const [showSettlements, setShowSettlements] = useState(false)
+  const currentUser = userStorage.getCurrentUser()
+  
   const { data, isLoading } = useQuery({
     queryKey: ['groupBalances', group.id],
     queryFn: () => fetchGroupData(group.id, group),
@@ -38,11 +44,16 @@ export default function BalanceDisplay({ group }: BalanceDisplayProps) {
   }
 
   const { expenses, users } = data
-  const balances = calculateGroupBalances(expenses, users)
+  const balances = calculateGroupBalancesWithSettlements(expenses, users, group.id)
   const simplifiedDebts = simplifyDebts(balances)
   
   const totalExpenses = expenses.reduce((sum, expense) => sum + expense.amount, 0)
   const currency = group.currency
+  
+  // Calculate what current user owes and is owed for settlements
+  const userOwes = currentUser ? simplifiedDebts.filter(debt => debt.from === currentUser.id) : []
+  const userIsOwed = currentUser ? simplifiedDebts.filter(debt => debt.to === currentUser.id) : []
+  const hasDebtsToSettle = userOwes.length > 0 || userIsOwed.length > 0
 
   return (
     <div className="space-y-6">
@@ -113,7 +124,18 @@ export default function BalanceDisplay({ group }: BalanceDisplayProps) {
       {/* Simplified Settlements */}
       {simplifiedDebts.length > 0 && (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6">
-          <h3 className="text-sm font-semibold text-zinc-50 mb-4">Suggested Settlements</h3>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-semibold text-zinc-50">Suggested Settlements</h3>
+            {currentUser && hasDebtsToSettle && (
+              <button
+                onClick={() => setShowSettlements(true)}
+                className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-xs text-white rounded-md transition-all duration-200 flex items-center space-x-1"
+              >
+                <CreditCard className="w-3 h-3" />
+                <span>Settle Up</span>
+              </button>
+            )}
+          </div>
           <div className="space-y-3">
             {simplifiedDebts.map((debt, index) => {
               const fromUser = users.find(u => u.id === debt.from)
@@ -165,6 +187,16 @@ export default function BalanceDisplay({ group }: BalanceDisplayProps) {
             Everyone in this group is squared away
           </p>
         </div>
+      )}
+      
+      {/* Settlement Manager Modal */}
+      {showSettlements && currentUser && (
+        <SettlementManager
+          group={group}
+          userOwes={userOwes.map(debt => ({ to: debt.to, amount: debt.amount }))}
+          userIsOwed={userIsOwed.map(debt => ({ from: debt.from, amount: debt.amount }))}
+          onClose={() => setShowSettlements(false)}
+        />
       )}
     </div>
   )

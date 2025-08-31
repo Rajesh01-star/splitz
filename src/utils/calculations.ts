@@ -1,4 +1,6 @@
 import { Expense, Balance, SimplifiedDebt, User } from '@/types'
+import { Settlement, ExpenseSettlement } from '@/types/settlements'
+import { settlementStorage, expenseSettlementStorage } from '@/utils/localStorage'
 
 export interface ExpenseShare {
   userId: string
@@ -6,7 +8,7 @@ export interface ExpenseShare {
 }
 
 // Calculate individual shares for an expense based on split type
-export const calculateExpenseShares = (expense: Expense): ExpenseShare[] => {
+export const calculateExpenseShares = (expense: Expense, users?: User[]): ExpenseShare[] => {
   const { amount, participants, splitType, splitData } = expense
   const shares: ExpenseShare[] = []
 
@@ -70,6 +72,48 @@ export const calculateGroupBalances = (expenses: Expense[], users: User[]): Bala
     shares.forEach(share => {
       balances[share.userId] -= share.amount
     })
+  })
+
+  return Object.entries(balances).map(([userId, amount]) => ({
+    userId,
+    amount: Math.round(amount * 100) / 100 // Round to 2 decimal places
+  }))
+}
+
+// Calculate balances considering settlements
+export const calculateGroupBalancesWithSettlements = (expenses: Expense[], users: User[], groupId: string): Balance[] => {
+  const balances: { [userId: string]: number } = {}
+  
+  // Initialize balances for all users
+  users.forEach(user => {
+    balances[user.id] = 0
+  })
+
+  // Process each expense
+  expenses.forEach(expense => {
+    const shares = calculateExpenseShares(expense)
+    
+    // Add to payer's balance (they paid for others)
+    balances[expense.paidBy] += Math.abs(expense.amount)
+    
+    // Subtract each participant's share from their balance
+    shares.forEach(share => {
+      // Check if this user has settled this expense
+      const expenseSettlements = expenseSettlementStorage.getExpenseSettlements(expense.id)
+      const userSettlement = expenseSettlements.find(s => s.userId === share.userId)
+      const settledAmount = userSettlement?.settledAmount || 0
+      
+      // Only subtract the unsettled amount
+      balances[share.userId] -= (share.amount - settledAmount)
+    })
+  })
+
+  // Apply total settlements
+  const groupSettlements = settlementStorage.getSettlementsByGroup(groupId)
+  groupSettlements.forEach(settlement => {
+    // Adjust balances based on settlements
+    balances[settlement.fromUserId] += settlement.amount
+    balances[settlement.toUserId] -= settlement.amount
   })
 
   return Object.entries(balances).map(([userId, amount]) => ({

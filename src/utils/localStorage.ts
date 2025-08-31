@@ -1,10 +1,13 @@
 import { User, Group, Expense } from '@/types'
+import { Settlement, ExpenseSettlement } from '@/types/settlements'
 
 const STORAGE_KEYS = {
   USER_PROFILE: 'splitz-user-profile',
   GROUPS: 'splitz-groups',
   EXPENSES: 'splitz-expenses',
   USERS: 'splitz-users',
+  SETTLEMENTS: 'splitz-settlements',
+  EXPENSE_SETTLEMENTS: 'splitz-expense-settlements',
 } as const
 
 // Generic localStorage operations
@@ -144,6 +147,65 @@ export const expenseStorage = {
     const expenses = expenseStorage.getAllExpenses()
     const filtered = expenses.filter(e => e.groupId !== groupId)
     storage.set(STORAGE_KEYS.EXPENSES, filtered)
+  }
+}
+
+// Settlement operations
+export const settlementStorage = {
+  getAllSettlements: (): Settlement[] => {
+    return storage.get<Settlement[]>(STORAGE_KEYS.SETTLEMENTS) || []
+  },
+
+  getSettlementsByGroup: (groupId: string): Settlement[] => {
+    const settlements = settlementStorage.getAllSettlements()
+    return settlements.filter(s => s.groupId === groupId)
+  },
+
+  saveSettlement: (settlement: Settlement): void => {
+    const settlements = settlementStorage.getAllSettlements()
+    settlements.push(settlement)
+    storage.set(STORAGE_KEYS.SETTLEMENTS, settlements)
+  },
+
+  deleteSettlement: (id: string): void => {
+    const settlements = settlementStorage.getAllSettlements()
+    const filtered = settlements.filter(s => s.id !== id)
+    storage.set(STORAGE_KEYS.SETTLEMENTS, filtered)
+  }
+}
+
+// Expense Settlement operations (for bill-wise settlements)
+export const expenseSettlementStorage = {
+  getAllExpenseSettlements: (): ExpenseSettlement[] => {
+    return storage.get<ExpenseSettlement[]>(STORAGE_KEYS.EXPENSE_SETTLEMENTS) || []
+  },
+
+  getExpenseSettlements: (expenseId: string): ExpenseSettlement[] => {
+    const settlements = expenseSettlementStorage.getAllExpenseSettlements()
+    return settlements.filter(s => s.expenseId === expenseId)
+  },
+
+  getUserExpenseSettlements: (userId: string): ExpenseSettlement[] => {
+    const settlements = expenseSettlementStorage.getAllExpenseSettlements()
+    return settlements.filter(s => s.userId === userId)
+  },
+
+  saveExpenseSettlement: (settlement: ExpenseSettlement): void => {
+    const settlements = expenseSettlementStorage.getAllExpenseSettlements()
+    // Remove existing settlement for same user and expense
+    const filtered = settlements.filter(s => 
+      !(s.expenseId === settlement.expenseId && s.userId === settlement.userId)
+    )
+    filtered.push(settlement)
+    storage.set(STORAGE_KEYS.EXPENSE_SETTLEMENTS, filtered)
+  },
+
+  removeExpenseSettlement: (expenseId: string, userId: string): void => {
+    const settlements = expenseSettlementStorage.getAllExpenseSettlements()
+    const filtered = settlements.filter(s => 
+      !(s.expenseId === expenseId && s.userId === userId)
+    )
+    storage.set(STORAGE_KEYS.EXPENSE_SETTLEMENTS, filtered)
   }
 }
 

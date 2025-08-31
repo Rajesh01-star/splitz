@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowUpRight, ArrowDownLeft, DollarSign, Users } from 'lucide-react'
 import { Group, User, Expense } from '@/types'
 import { expenseStorage, userStorage, formatCurrency } from '@/utils/localStorage'
-import { calculateGroupBalances, simplifyDebts } from '@/utils/calculations'
+import { calculateGroupBalancesWithSettlements, simplifyDebts } from '@/utils/calculations'
 
 interface PersonalBalanceProps {
   group: Group
@@ -41,7 +41,7 @@ export default function PersonalBalance({ group }: PersonalBalanceProps) {
   }
 
   const { expenses, users } = data
-  const balances = calculateGroupBalances(expenses, users)
+  const balances = calculateGroupBalancesWithSettlements(expenses, users, group.id)
   const simplifiedDebts = simplifyDebts(balances)
   
   const totalExpenses = expenses.reduce((sum, expense) => sum + Math.abs(expense.amount), 0)
